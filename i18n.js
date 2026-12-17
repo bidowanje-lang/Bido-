@@ -1,5 +1,7 @@
 // English is the key; the value is Kirundi.
 const RN = {
+  "No videos yet. Tap ＋ Reel.": "Nta video irahari. Kanda ＋ Reel.", "No groups yet.": "Nta mugwi urahari.",
+  "Nothing for sale yet.": "Nta kintu kiragurishwa.", "No messages yet.": "Nta butumwa buraboneka.",
   "A beautiful community": "Umuryango mwiza", "Create account": "Rema konti", "Password": "Password",
   "Enter your email": "Andika email yawe", "Enter your password": "Andika password yawe", "Show": "Erekana", "Hide": "Hisha",
   "Confirm password": "Subiramwo password", "Confirm your password": "Subiramwo password yawe",
