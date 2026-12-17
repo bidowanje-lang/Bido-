@@ -2,8 +2,8 @@ import React, { useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 // ===== SHIRAMWO IVYAWE HANO (Supabase > Project Settings > API) =====
-const SUPABASE_URL = ""; // nk'akarorero: https://abcd1234.supabase.co
-const SUPABASE_KEY = ""; // anon / publishable key gusa. NTUSHIREMWO service_role!
+const SUPABASE_URL = "";https://mowtwohcfrjahvxqqqho.supabase.co/rest/v1/
+const SUPABASE_KEY = ""; //sb_publishable_EfwAO193kWhSp2vGNRrx7w_E9KnfTwV
 
 export const supabase =
   SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
