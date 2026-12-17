@@ -1,113 +1,326 @@
+
 import React, { useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 
-// ===== SHIRAMWO IVYAWE HANO (Supabase > Project Settings > API) =====
-const SUPABASE_URL = "";https://mowtwohcfrjahvxqqqho.supabase.co/rest/v1/
-const SUPABASE_KEY = ""; //sb_publishable_EfwAO193kWhSp2vGNRrx7w_E9KnfTwV
+const SUPABASE_URL = "https://mowtwohcfrjahvxqqqho.supabase.co";
+const SUPABASE_KEY = "sb_publishable_EfwAO193kWhSp2vGNRrx7w_E9KnfTwV";
 
-export const supabase =
-  SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
-
-const CSS = `
-body{margin:0}
-.login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:20px;color:#fff;font-family:system-ui,sans-serif;
-  background:radial-gradient(circle at 90% 0%,#0a6cff55,transparent 45%),radial-gradient(circle at 0% 100%,#a020f055,transparent 45%),#070c1c}
-.login *{box-sizing:border-box;margin:0}
-.login form{width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px;text-align:center}
-.login .mark{width:76px;height:76px;margin:0 auto;border-radius:22px;display:grid;place-items:center;font-size:34px;background:linear-gradient(135deg,#00a2ff,#a020f0)}
-.login h1{font-size:34px}
-.login p{color:#9aa5c3;font-size:14px}
-.login input{width:100%;padding:14px 18px;border-radius:24px;border:1px solid #2a3452;background:#131a2e;color:#fff;font-size:16px;outline:none}
-.login input:focus{border-color:#1e90ff}
-.login button{border:0;cursor:pointer;font-size:16px}
-.login .main{padding:14px;border-radius:24px;color:#fff;font-weight:700;background:linear-gradient(90deg,#0a6cff,#a020f0)}
-.login .main:disabled{opacity:.6}
-.login .link{background:none;color:#1e90ff;font-size:14px}
-.login .msg{color:#ff8ab5}
-`;
+export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});
 
 export default function Login({ onDemo }) {
-  const [mode, setMode] = useState("login"); // login | signup | reset
-  const [name, setName] = useState("");
+  const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-
-  const change = (m) => {
-    setMode(m);
-    setMsg("");
-  };
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!supabase) return setMsg("Banza ushiremwo URL na key vya Supabase muri Login.js");
-    setBusy(true);
-    setMsg("");
-    try {
-      let result;
-      if (mode === "login") {
-        result = await supabase.auth.signInWithPassword({ email, password });
-      } else if (mode === "signup") {
-        result = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { name }, emailRedirectTo: window.location.origin },
-        });
-      } else {
-        result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
-      }
-      if (result.error) setMsg(result.error.message);
-      else if (mode === "signup" && !result.data.session) setMsg("Raba email yawe, wemeze konti.");
-      else if (mode === "reset") setMsg("Twakurungikiye link kuri email.");
-    } catch {
-      setMsg("Nta internet canke Supabase ntishoboye kuboneka.");
+    setMessage("");
+    setError("");
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail || !password) {
+      setError("Enter your email and password.");
+      return;
     }
-    setBusy(false);
+
+    if (mode === "signup") {
+      if (password.length < 6) {
+        setError("Password must have at least 6 characters.");
+        return;
+      }
+      if (password !== confirm) {
+        setError("Passwords do not match.");
+        return;
+      }
+    }
+
+    setBusy(true);
+
+    try {
+      if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            emailRedirectTo: window.location.origin,
+          },
+        });
+
+        if (error) throw error;
+
+        if (data.session) {
+          setMessage("Account created successfully!");
+        } else {
+          setMessage("Check your email to confirm your account, then log in.");
+          setMode("login");
+          setPassword("");
+          setConfirm("");
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+
+        if (error) throw error;
+      }
+    } catch (err) {
+      setError(err.message || "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const forgotPassword = async () => {
+    setMessage("");
+    setError("");
+
+    if (!email.trim()) {
+      setError("Enter your email address first.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo: window.location.origin }
+      );
+
+      if (error) throw error;
+      setMessage("Password reset link sent. Check your email.");
+    } catch (err) {
+      setError(err.message || "Could not send reset link.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <div className="login">
-      <style>{CSS}</style>
-      <form onSubmit={submit}>
-        <div className="mark">▶</div>
-        <h1>BIDO</h1>
-        <p>Connect. Share. Discover.</p>
-        {mode === "signup" && (
-          <input placeholder="Izina ryawe" value={name} onChange={(e) => setName(e.target.value)} required />
-        )}
-        <input type="email" placeholder="Email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        {mode !== "reset" && (
-          <>
+    <div style={styles.page}>
+      <div style={styles.card}>
+        <h1 style={styles.logo}>▶ BIDO</h1>
+        <p style={styles.subtitle}>A beautiful community 🌍</p>
+
+        <div style={styles.tabs}>
+          <button
+            style={mode === "login" ? styles.activeTab : styles.tab}
+            onClick={() => {
+              setMode("login");
+              setError("");
+              setMessage("");
+            }}
+          >
+            Login
+          </button>
+
+          <button
+            style={mode === "signup" ? styles.activeTab : styles.tab}
+            onClick={() => {
+              setMode("signup");
+              setError("");
+              setMessage("");
+            }}
+          >
+            Create account
+          </button>
+        </div>
+
+        <form onSubmit={submit}>
+          <label style={styles.label}>Email</label>
+          <input
+            style={styles.input}
+            type="email"
+            placeholder="Enter your email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+
+          <label style={styles.label}>Password</label>
+          <div style={{ position: "relative" }}>
             <input
+              style={styles.input}
               type={show ? "text" : "password"}
-              placeholder="Password (nibura inyuguti 6)"
+              placeholder="Enter your password"
               autoComplete={mode === "login" ? "current-password" : "new-password"}
-              minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
-            <button type="button" className="link" onClick={() => setShow(!show)}>
-              {show ? "Hisha password" : "Erekana password"}
+            <button
+              type="button"
+              style={styles.show}
+              onClick={() => setShow(!show)}
+            >
+              {show ? "Hide" : "Show"}
             </button>
-          </>
-        )}
-        <button className="main" disabled={busy}>
-          {busy ? "Rindira..." : mode === "login" ? "Injira" : mode === "signup" ? "Iyandikishe" : "Rungika link"}
-        </button>
-        {msg && <p className="msg">{msg}</p>}
+          </div>
+
+          {mode === "signup" && (
+            <>
+              <label style={styles.label}>Confirm password</label>
+              <input
+                style={styles.input}
+                type={show ? "text" : "password"}
+                placeholder="Confirm your password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                required
+              />
+            </>
+          )}
+
+          <button style={styles.submit} type="submit" disabled={busy}>
+            {busy
+              ? "Please wait..."
+              : mode === "login"
+              ? "Login to BIDO"
+              : "Create BIDO account"}
+          </button>
+        </form>
+
         {mode === "login" && (
-          <button type="button" className="link" onClick={() => change("reset")}>Wibagiye password?</button>
+          <button style={styles.forgot} onClick={forgotPassword} disabled={busy}>
+            Forgot password?
+          </button>
         )}
-        <button type="button" className="link" onClick={() => change(mode === "login" ? "signup" : "login")}>
-          {mode === "login" ? "Nta konti ufise? Iyandikishe" : "Usanzwe ufise konti? Injira"}
-        </button>
-        {!supabase && (
-          <button type="button" className="link" onClick={onDemo}>Injira nka demo</button>
+
+        {message && <p style={styles.success}>{message}</p>}
+        {error && <p style={styles.error}>{error}</p>}
+
+        {typeof onDemo === "function" && (
+          <button style={styles.forgot} onClick={onDemo}>
+            Continue in demo mode
+          </button>
         )}
-      </form>
+      </div>
     </div>
   );
 }
+
+const styles = {
+  page: {
+    minHeight: "100vh",
+    minHeight: "100dvh",
+    width: "100%",
+    boxSizing: "border-box",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: "24px 16px",
+    background: "linear-gradient(145deg,#07152f,#171044,#35116a)",
+    fontFamily: "Arial,sans-serif",
+    color: "white",
+  },
+  card: {
+    width: "100%",
+    maxWidth: "420px",
+    boxSizing: "border-box",
+    padding: "28px 22px",
+    borderRadius: "24px",
+    background: "#111b35",
+    boxShadow: "0 20px 60px #0007",
+  },
+  logo: {
+    textAlign: "center",
+    fontSize: "32px",
+    margin: "0 0 8px",
+  },
+  subtitle: {
+    textAlign: "center",
+    color: "#aab8d4",
+    marginBottom: "25px",
+  },
+  tabs: {
+    display: "flex",
+    gap: "8px",
+    padding: "5px",
+    background: "#091329",
+    borderRadius: "12px",
+    marginBottom: "22px",
+  },
+  tab: {
+    flex: 1,
+    padding: "12px 5px",
+    border: 0,
+    borderRadius: "9px",
+    background: "transparent",
+    color: "#b7c2d9",
+  },
+  activeTab: {
+    flex: 1,
+    padding: "12px 5px",
+    border: 0,
+    borderRadius: "9px",
+    background: "linear-gradient(100deg,#087bff,#7135e8)",
+    color: "white",
+    fontWeight: "bold",
+  },
+  label: {
+    display: "block",
+    margin: "14px 0 7px",
+    fontSize: "14px",
+  },
+  input: {
+    width: "100%",
+    minHeight: "48px",
+    boxSizing: "border-box",
+    padding: "12px",
+    borderRadius: "10px",
+    border: "1px solid #394967",
+    background: "#091329",
+    color: "white",
+    fontSize: "15px",
+    marginBottom: "5px",
+  },
+  show: {
+    position: "absolute",
+    right: "8px",
+    top: "10px",
+    border: 0,
+    background: "transparent",
+    color: "#9fc7ff",
+  },
+  submit: {
+    width: "100%",
+    minHeight: "49px",
+    marginTop: "20px",
+    border: 0,
+    borderRadius: "11px",
+    background: "linear-gradient(100deg,#087bff,#7135e8)",
+    color: "white",
+    fontSize: "16px",
+    fontWeight: "bold",
+  },
+  forgot: {
+    display: "block",
+    margin: "16px auto 0",
+    border: 0,
+    background: "transparent",
+    color: "#9fc7ff",
+  },
+  success: {
+    color: "#8ff0bd",
+    fontSize: "13px",
+    lineHeight: 1.5,
+  },
+  error: {
+    color: "#ff9da8",
+    fontSize: "13px",
+    lineHeight: 1.5,
+  },
+};
