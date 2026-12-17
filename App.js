@@ -7,11 +7,23 @@ const VERSION = "1.1.0";
 
 // ===== BIDO - demo data stays on this phone; real accounts use Supabase (Cloud.js) =====
 
+// Old versions saved invented examples on the phone; drop them
+const FAKE = {
+  bido_posts: (v) => v.filter((p) => ![1, 2].includes(p.id)),
+  bido_groups: (v) => v.filter((g) => g.id > 5),
+  bido_items: (v) => v.filter((i) => i.id > 2),
+  bido_chats: (v) => Object.fromEntries(Object.entries(v)
+    .map(([n, list]) => [n, list.filter((m) => m.me)])
+    .filter(([, list]) => list.length)),
+};
+
 function useSaved(key, start) {
   const [value, setValue] = useState(() => {
     try {
       const s = localStorage.getItem(key);
-      return s ? JSON.parse(s) : start;
+      if (!s) return start;
+      const saved = JSON.parse(s);
+      return FAKE[key] ? FAKE[key](saved) : saved;
     } catch {
       return start;
     }
@@ -138,10 +150,7 @@ const Icon = ({ n, size = 26, fill = "none" }) => (
 
 /* ---------- HOME ---------- */
 function Home({ user, openLive, myId, dataSaver, blocked }) {
-  const [posts, setPosts] = useSaved("bido_posts", [
-    { id: 1, name: "Travel Burundi", text: "Beautiful Burundi ❤️🇧🇮", likes: 210, comments: [] },
-    { id: 2, name: "Tech Africa", text: "Building a better tomorrow together.", likes: 180, comments: [] },
-  ]);
+  const [posts, setPosts] = useSaved("bido_posts", []);
   const [stories, setStories] = useState([]);
   const [viewing, setViewing] = useState(null);
   const [text, setText] = useState("");
@@ -242,11 +251,6 @@ function Home({ user, openLive, myId, dataSaver, blocked }) {
 }
 
 /* ---------- REELS ---------- */
-// Shira video zawe muri folder "public" (reel1.mp4, reel2.mp4) zizoca ziboneka
-const START = [
-  { id: 1, name: "BidoOfficial", official: true, text: "Beautiful Cape Town 🇿🇦 ❤️", tags: "#BIDO #CapeTown #SouthAfrica", url: "/reel1.mp4", likes: 28700, shares: 4800, saves: 756 },
-  { id: 2, name: "Music Vibes", text: "Amapiano 🎵", tags: "#Music #BIDO", url: "/reel2.mp4", likes: 1300, shares: 120, saves: 45 },
-];
 const short = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + "K" : n);
 
 function Reel({ r, data, update, muted, setMuted, dataSaver }) {
@@ -340,7 +344,7 @@ function Reel({ r, data, update, muted, setMuted, dataSaver }) {
 }
 
 function Reels({ dataSaver, blocked }) {
-  const [reels, setReels] = useState(START);
+  const [reels, setReels] = useState([]);
   const [data, setData] = useSaved("bido_reels", {});
   const [muted, setMuted] = useState(true);
   return (
@@ -351,6 +355,7 @@ function Reels({ dataSaver, blocked }) {
         } />
       </button>
       <div className="feed">
+        {!reels.length && <p style={{ textAlign: "center", paddingTop: 80 }}>{T("No videos yet. Tap ＋ Reel.")}</p>}
         {reels.filter((r) => !blocked.includes(r.name)).map((r) => (
           <Reel key={r.id} dataSaver={dataSaver} r={r} muted={muted} setMuted={setMuted} data={data[r.id] || {}}
             update={(c) => setData((d) => ({ ...d, [r.id]: { ...d[r.id], ...c } }))} />
@@ -362,13 +367,7 @@ function Reels({ dataSaver, blocked }) {
 
 /* ---------- GROUPS ---------- */
 function Groups() {
-  const [groups, setGroups] = useSaved("bido_groups", [
-    { id: 1, name: "BIDO Community", about: "Connect, Share, Discover" },
-    { id: 2, name: "Burundi Diaspora", about: "Burundians around the world 🌍" },
-    { id: 3, name: "Cape Town Life", about: "Explore Cape Town 🇿🇦" },
-    { id: 4, name: "Music Vibes", about: "Amapiano, Afrobeat 🎵" },
-    { id: 5, name: "Gaming Zone", about: "Play and compete 🏆" },
-  ]);
+  const [groups, setGroups] = useSaved("bido_groups", []);
   const [mine, setMine] = useState(false);
 
   const create = () => {
@@ -383,6 +382,7 @@ function Groups() {
         <button className={mine ? "blue" : ""} onClick={() => setMine(true)}>{T("Your Groups")}</button>
         <button className="blue" onClick={create}>＋ {T("Create Group")}</button>
       </div>
+      {!groups.length && <p className="muted">{T("No groups yet.")}</p>}
       {groups.filter((g) => !mine || g.joined).map((g) => (
         <div className="card row" key={g.id}>
           <Avatar name={g.name} />
@@ -404,10 +404,7 @@ function Groups() {
 
 /* ---------- MARKET ---------- */
 function Market({ openChat, blocked }) {
-  const [items, setItems] = useSaved("bido_items", [
-    { id: 1, name: "Telefone", price: "1500", seller: "Kevin" },
-    { id: 2, name: "Helmet ya moto", price: "350", seller: "Grace" },
-  ]);
+  const [items, setItems] = useSaved("bido_items", []);
   const [q, setQ] = useState("");
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -430,6 +427,7 @@ function Market({ openChat, blocked }) {
         <input placeholder="R" type="number" value={price} onChange={(e) => setPrice(e.target.value)} />
         <button className="blue">{T("Sell")}</button>
       </form>
+      {!items.length && <p className="muted">{T("Nothing for sale yet.")}</p>}
       {items.filter((i) => !blocked.includes(i.seller) && i.name.toLowerCase().includes(q.toLowerCase())).map((i) => (
         <div className="card row" key={i.id}>
           <div className="grow">
@@ -445,10 +443,7 @@ function Market({ openChat, blocked }) {
 
 /* ---------- MESSAGES ---------- */
 function Messages({ chat, setChat, blocked }) {
-  const [chats, setChats] = useSaved("bido_chats", {
-    Zoe: [{ me: false, text: "Amakuru? 👋" }],
-    Kevin: [{ me: false, text: "Bite?" }],
-  });
+  const [chats, setChats] = useSaved("bido_chats", {});
   const [text, setText] = useState("");
 
   if (!chat) {
@@ -456,6 +451,7 @@ function Messages({ chat, setChat, blocked }) {
     return (
       <>
         <h3 style={{ marginBottom: 10 }}>{T("Messages")}</h3>
+        {!names.length && <p className="muted">{T("No messages yet.")}</p>}
         {names.map((n) => (
           <div className="card row" key={n} onClick={() => setChat(n)}>
             <Avatar name={n} />
@@ -797,14 +793,30 @@ function Live() {
 }
 
 /* ---------- SEARCH ---------- */
-function Search({ go, blocked }) {
+function Search({ go, blocked, myId }) {
   const [q, setQ] = useState("");
-  const all = [["reels", "BidoOfficial"], ["reels", "Music Vibes"], ["groups", "BIDO Community"], ["groups", "Burundi Diaspora"], ["groups", "Cape Town Life"], ["groups", "Gaming Zone"], ["market", "Telefone"], ["market", "Helmet ya moto"]];
+  const [people, setPeople] = useState([]);
+  useEffect(() => {
+    if (!myId) return;
+    supabase.from("bido_profiles").select("id, name").neq("id", myId).then(({ data }) => setPeople(data || []));
+  }, [myId]);
+  const read = (key) => {
+    try {
+      return FAKE[key](JSON.parse(localStorage.getItem(key)) || []);
+    } catch {
+      return [];
+    }
+  };
+  const all = [
+    ...people.map((p) => ["messages", p.name, p.id]),
+    ...read("bido_groups").map((g) => ["groups", g.name, g.id]),
+    ...read("bido_items").map((i) => ["market", i.name, i.id]),
+  ];
   return (
     <>
       <input autoFocus placeholder={"🔍 " + T("Search...")} value={q} onChange={(e) => setQ(e.target.value)} />
-      {all.filter(([, n]) => !blocked.includes(n) && n.toLowerCase().includes(q.toLowerCase())).map(([p, n]) => (
-        <div className="card" style={{ marginTop: 10 }} key={n} onClick={() => go(p)}>{n} <span className="muted">• {T(p[0].toUpperCase() + p.slice(1))}</span></div>
+      {all.filter(([, n]) => !blocked.includes(n) && n.toLowerCase().includes(q.toLowerCase())).map(([p, n, id]) => (
+        <div className="card" style={{ marginTop: 10 }} key={p + id} onClick={() => go(p)}>{n} <span className="muted">• {T(p[0].toUpperCase() + p.slice(1))}</span></div>
       ))}
     </>
   );
@@ -876,10 +888,7 @@ function Bido({ onLogout, account }) {
     setError(ok ? "" : T("Something went wrong. Try again."));
   };
 
-  const demoNotices = [["Zoe", "liked your post"], ["Kevin", "sent you a message"], ["Grace", "joined a group"]]
-    .filter(([n]) => !blocked.includes(n))
-    .map(([name, kind]) => ({ key: name, name, kind }));
-  const alerts = !settings.notify ? [] : myId ? notices : demoNotices;
+  const alerts = !settings.notify ? [] : notices;
 
   const go = (p) => {
     setPage(p);
@@ -937,7 +946,7 @@ function Bido({ onLogout, account }) {
       <main className={page === "reels" ? "full" : page === "groups" ? "groups-main" : ""}>
         {page === "home" && <Home user={user} myId={myId} dataSaver={dataSaver} blocked={blocked} openLive={() => go("live")} />}
         {page === "reels" && <Reels dataSaver={dataSaver} blocked={blocked} />}
-        {page === "search" && <Search go={go} blocked={blocked} />}
+        {page === "search" && <Search go={go} blocked={blocked} myId={myId} />}
         {page === "groups" && <Groups />}
         {page === "market" && <Market openChat={openChat} blocked={blocked} />}
         {page === "messages" && (myId ? <CloudMessages myId={myId} dataSaver={dataSaver} /> : <Messages chat={chat} setChat={setChat} blocked={blocked} />)}
